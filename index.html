@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chat Assistant</title>
+    <title>L'Oréal Beauty Assistant</title>
     <link
       href="https://fonts.googleapis.com/icon?family=Material+Icons"
       rel="stylesheet"
@@ -19,7 +19,8 @@
     <div class="page-wrapper">
       <!------- Header / Branding ------->
       <header class="site-header">
-        <h1 class="site-title">Smart Product Advisor</h1>
+        <h1 class="site-title">✨ L'Oréal Beauty Advisor</h1>
+        <p>Discover personalized beauty recommendations powered by AI</p>
       </header>
 
       <!------- Chat Area ------->
@@ -35,7 +36,7 @@
               id="userInput"
               name="userInput"
               type="text"
-              placeholder="Ask me about products or routines…"
+              placeholder="Ask about products, routines, or recommendations…"
               autocomplete="off"
               required
             />
@@ -44,14 +45,57 @@
               <span class="visually-hidden">Send</span>
             </button>
           </form>
+
+          <!-- Save & View Buttons -->
+          <div class="save-section">
+            <button id="saveBtn" class="save-button">
+              <span class="material-icons">bookmark</span>
+              Save Product/Routine/Recommendations
+            </button>
+            <button id="viewSavesBtn" class="view-saves-button">
+              <span class="material-icons">history</span>
+              View Saved Routines
+            </button>
+          </div>
+
+          <!-- Save Modal -->
+          <div id="saveModal" class="save-modal hidden">
+            <div class="save-modal-content">
+              <h3>Save Your Recommendations</h3>
+              <input
+                type="text"
+                id="saveName"
+                placeholder="Name your save (e.g., 'Dry Skin Routine', 'Summer Makeup')…"
+                class="save-input"
+              />
+              <div class="save-modal-buttons">
+                <button id="confirmSaveBtn" class="confirm-save">Save</button>
+                <button id="cancelSaveBtn" class="cancel-save">Cancel</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- View Saved Routines Modal -->
+          <div id="viewSavesModal" class="save-modal hidden">
+            <div class="save-modal-content view-saves-content">
+              <div class="modal-header">
+                <h3>Your Saved Routines</h3>
+                <button id="closeViewSavesBtn" class="close-modal-btn">
+                  <span class="material-icons">close</span>
+                </button>
+              </div>
+              <div id="savesList" class="saves-list">
+                <!-- Saved routines will be displayed here -->
+              </div>
+            </div>
+          </div>
         </section>
       </main>
 
       <!------- Footer Links ------->
       <footer class="site-footer">
-        <p>&copy; 2025 Company Name. All rights reserved.</p>
+        <p>&copy; 2025 L'Oréal. All rights reserved. | Because you're worth it. ✨</p>
         <nav>
-          <!-- These URLs are placeholders -->
           <a href="#">Privacy Policy</a>
           <a href="#">Terms of Use</a>
           <a href="#">Contact</a>
