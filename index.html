@@ -92,7 +92,7 @@
             </button>
           </form>
 
-          <!-- Product names from the conversation appear here -->
+          <!-- Product recommendation cards appear here -->
           <section
             id="recommendations"
             class="recommendations"
@@ -105,6 +105,66 @@
             </h2>
             <ul id="recommendationsList"></ul>
           </section>
+
+          <div
+            id="productDetailsModal"
+            class="save-modal hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="productDetailsModalTitle"
+          >
+            <div class="save-modal-content product-details-content">
+              <div class="modal-header">
+                <h3 id="productDetailsModalTitle" data-i18n="productDetails">
+                  Product details
+                </h3>
+                <button
+                  id="closeProductDetailsBtn"
+                  class="close-modal-btn"
+                  type="button"
+                  aria-label="Close"
+                  data-i18n-aria="close"
+                >
+                  <span class="material-icons">close</span>
+                </button>
+              </div>
+              <div id="productDetailsBody" class="product-details-body">
+                <h4
+                  id="productDetailsName"
+                  class="product-details-name"
+                ></h4>
+                <section class="product-details-section">
+                  <h4 data-i18n="productDescription">Description</h4>
+                  <p
+                    id="productDetailsDescription"
+                    aria-live="polite"
+                  ></p>
+                </section>
+                <section
+                  id="productDetailsRoutineSection"
+                  class="product-details-section"
+                >
+                  <h4 data-i18n="routineStep">Routine step</h4>
+                  <p id="productDetailsRoutineStep" aria-live="polite"></p>
+                </section>
+                <p
+                  class="product-details-guidance"
+                  data-i18n="generalGuidance"
+                >
+                  General guidance only. Follow the directions on the product
+                  packaging.
+                </p>
+              </div>
+              <button
+                id="productDetailsAddBtn"
+                class="add-to-list"
+                type="button"
+                data-i18n="add"
+              >
+                Add to list
+              </button>
+            </div>
+          </div>
 
           <!-- Products can be collected here before visiting a retailer -->
           <details id="shoppingList" class="shopping-list">

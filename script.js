@@ -6,6 +6,22 @@ const themeToggle = document.getElementById("themeToggle");
 const languageSelect = document.getElementById("languageSelect");
 const recommendations = document.getElementById("recommendations");
 const recommendationsList = document.getElementById("recommendationsList");
+const productDetailsModal = document.getElementById("productDetailsModal");
+const closeProductDetailsBtn = document.getElementById(
+  "closeProductDetailsBtn",
+);
+const productDetailsName = document.getElementById("productDetailsName");
+const productDetailsBody = document.getElementById("productDetailsBody");
+const productDetailsRoutineSection = document.getElementById(
+  "productDetailsRoutineSection",
+);
+const productDetailsDescription = document.getElementById(
+  "productDetailsDescription",
+);
+const productDetailsRoutineStep = document.getElementById(
+  "productDetailsRoutineStep",
+);
+const productDetailsAddBtn = document.getElementById("productDetailsAddBtn");
 const shoppingList = document.getElementById("shoppingList");
 const shoppingCount = document.getElementById("shoppingCount");
 const shoppingEmpty = document.getElementById("shoppingEmpty");
@@ -24,6 +40,10 @@ const languageNames = {
   ko: "Korean",
 };
 let selectedLanguage = "en";
+let activeProductDetailsProduct = "";
+let productDetailsOpener = null;
+let productDetailsRequest = 0;
+const productDetailsCache = new Map();
 try {
   const savedLanguage = localStorage.getItem("loreal_language");
   if (Object.hasOwn(languageNames, savedLanguage))
@@ -40,6 +60,12 @@ languageSelect.addEventListener("change", () => {
   document.documentElement.dir = selectedLanguage === "ar" ? "rtl" : "ltr";
   applyLanguage();
   renderShoppingList();
+  if (
+    !productDetailsModal.classList.contains("hidden") &&
+    activeProductDetailsProduct
+  ) {
+    openProductDetails(activeProductDetailsProduct, productDetailsOpener);
+  }
   if (!viewSavesModal.classList.contains("hidden")) loadSavesList();
   try {
     localStorage.setItem("loreal_language", selectedLanguage);
@@ -147,16 +173,16 @@ function renderShoppingList() {
     shoppingItems.appendChild(item);
   });
 
-  // Keep the recommendation buttons in sync after adding or removing items.
-  recommendationsList.querySelectorAll(".add-to-list").forEach((button) => {
-    const added = shoppingProducts.includes(button.dataset.product);
-    button.disabled = added;
-    button.textContent = translate(added ? "added" : "add");
-    button.setAttribute(
+  const product = productDetailsAddBtn.dataset.product;
+  if (product) {
+    const added = shoppingProducts.includes(product);
+    productDetailsAddBtn.disabled = added;
+    productDetailsAddBtn.textContent = translate(added ? "added" : "add");
+    productDetailsAddBtn.setAttribute(
       "aria-label",
-      `${translate(added ? "added" : "add")}: ${button.dataset.product}`,
+      `${translate(added ? "added" : "add")}: ${product}`,
     );
-  });
+  }
 }
 
 function saveShoppingList() {
@@ -555,13 +581,132 @@ async function loadProductPhoto(product, image, fallback, matchNote) {
   }
 }
 
-// Show the latest recommended products without inserting HTML from the AI.
+// Ask the class Worker for cautious product and routine guidance.
+async function fetchProductDetails(product) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const response = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [
+          {
+            role: "system",
+            content: `For the product name supplied by the user, return only a JSON object with string fields "description" and "routineStep". Write in ${languageNames[selectedLanguage]}. Describe the general product category only when it is clear from the name; do not invent ingredients, benefits, or product-specific claims. Give a likely place in a routine only when the category is clear. If either detail is uncertain, say so in that field. Keep each field to one or two short sentences. Do not repeat a packaging disclaimer; the interface displays one separately.`,
+          },
+          { role: "user", content: `Product name: ${product}` },
+        ],
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Product details request failed (${response.status}).`);
+    }
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content;
+    if (typeof content !== "string" || !content.trim()) {
+      throw new Error("The product details response was empty.");
+    }
+
+    const json = content.replace(
+      /^\s*```(?:json)?\s*|\s*```\s*$/gi,
+      "",
+    );
+    const details = JSON.parse(json);
+    if (
+      typeof details.description !== "string" ||
+      typeof details.routineStep !== "string" ||
+      !details.description.trim() ||
+      !details.routineStep.trim()
+    ) {
+      throw new Error("The product details response had an invalid format.");
+    }
+
+    return {
+      description: details.description.trim(),
+      routineStep: details.routineStep.trim(),
+    };
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+// Show cached details when available and load them for the selected language.
+async function openProductDetails(product, opener) {
+  activeProductDetailsProduct = product;
+  productDetailsOpener = opener;
+  const request = ++productDetailsRequest;
+  const cacheKey = `${selectedLanguage}:${product}`;
+
+  productDetailsName.textContent = product;
+  productDetailsDescription.textContent = translate("detailsLoading");
+  productDetailsRoutineStep.textContent = translate("detailsLoading");
+  productDetailsRoutineSection.hidden = false;
+  productDetailsBody.setAttribute("aria-busy", "true");
+  productDetailsAddBtn.dataset.product = product;
+  productDetailsAddBtn.disabled = shoppingProducts.includes(product);
+  productDetailsAddBtn.textContent = translate(
+    productDetailsAddBtn.disabled ? "added" : "add",
+  );
+  productDetailsAddBtn.setAttribute(
+    "aria-label",
+    `${productDetailsAddBtn.textContent}: ${product}`,
+  );
+  productDetailsModal.classList.remove("hidden");
+  closeProductDetailsBtn.focus();
+
+  const cachedDetails = productDetailsCache.get(cacheKey);
+  if (cachedDetails) {
+    productDetailsDescription.textContent = cachedDetails.description;
+    productDetailsRoutineStep.textContent = cachedDetails.routineStep;
+    productDetailsBody.setAttribute("aria-busy", "false");
+    return;
+  }
+
+  try {
+    const details = await fetchProductDetails(product);
+    if (request !== productDetailsRequest) return;
+    productDetailsCache.set(cacheKey, details);
+    productDetailsDescription.textContent = details.description;
+    productDetailsRoutineStep.textContent = details.routineStep;
+  } catch (error) {
+    console.error("Could not load product details:", error);
+    if (request !== productDetailsRequest) return;
+    productDetailsDescription.textContent = translate("detailsError");
+    productDetailsRoutineStep.textContent = "";
+    productDetailsRoutineSection.hidden = true;
+  } finally {
+    if (request === productDetailsRequest) {
+      productDetailsBody.setAttribute("aria-busy", "false");
+    }
+  }
+}
+
+function closeProductDetails() {
+  const opener = productDetailsOpener;
+  productDetailsRequest++;
+  activeProductDetailsProduct = "";
+  productDetailsOpener = null;
+  productDetailsModal.classList.add("hidden");
+  if (opener?.isConnected) opener.focus();
+}
+
+// Show recommended products as cards without inserting HTML from the AI.
 function updateRecommendations(products) {
   if (products.length === 0) return;
 
   recommendationsList.innerHTML = "";
   products.forEach((product) => {
     const item = document.createElement("li");
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "product-card";
+    card.setAttribute("aria-haspopup", "dialog");
+    card.setAttribute("aria-label", product);
     const image = document.createElement("img");
     image.alt = product;
     image.hidden = true;
@@ -572,33 +717,46 @@ function updateRecommendations(products) {
     logo.alt = translate("photoUnavailable");
     fallback.appendChild(logo);
     const name = document.createElement("span");
+    name.className = "product-card-name";
     name.textContent = product;
     const matchNote = document.createElement("span");
     matchNote.className = "product-match-note";
     matchNote.textContent = translate("possiblePhoto");
     matchNote.hidden = true;
-    const addButton = document.createElement("button");
-    addButton.type = "button";
-    addButton.className = "add-to-list";
-    addButton.dataset.product = product;
-    addButton.setAttribute("aria-label", `${translate("add")}: ${product}`);
-    addButton.addEventListener("click", () => {
-      if (!shoppingProducts.includes(product)) shoppingProducts.push(product);
-      saveShoppingList();
-      renderShoppingList();
-      shoppingList.open = true;
-    });
-    item.appendChild(image);
-    item.appendChild(fallback);
-    item.appendChild(name);
-    item.appendChild(matchNote);
-    item.appendChild(addButton);
+    card.appendChild(image);
+    card.appendChild(fallback);
+    card.appendChild(name);
+    card.appendChild(matchNote);
+    card.addEventListener("click", () => openProductDetails(product, card));
+    item.appendChild(card);
     recommendationsList.appendChild(item);
     loadProductPhoto(product, image, fallback, matchNote);
   });
   renderShoppingList();
   recommendations.hidden = false;
 }
+
+closeProductDetailsBtn.addEventListener("click", closeProductDetails);
+productDetailsModal.addEventListener("click", (event) => {
+  if (event.target === productDetailsModal) closeProductDetails();
+});
+productDetailsAddBtn.addEventListener("click", () => {
+  const product = productDetailsAddBtn.dataset.product;
+  if (!product || shoppingProducts.includes(product)) return;
+  shoppingProducts.push(product);
+  saveShoppingList();
+  renderShoppingList();
+  shoppingList.open = true;
+});
+
+document.addEventListener("keydown", (event) => {
+  if (
+    event.key === "Escape" &&
+    !productDetailsModal.classList.contains("hidden")
+  ) {
+    closeProductDetails();
+  }
+});
 
 /**
  * Display a message in the chat window with optional clickable options
