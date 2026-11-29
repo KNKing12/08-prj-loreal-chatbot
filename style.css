@@ -134,14 +134,14 @@ body {
   align-self: flex-end;
   background: linear-gradient(135deg, #2d2d2d 0%, #1a1a1a 100%);
   color: white;
-  text-align: right;
+  text-align: end;
 }
 
 .msg.ai {
   align-self: flex-start;
   background: #f0f0f0;
   color: #333;
-  border-left: 4px solid #d4af37;
+  border-inline-start: 4px solid #d4af37;
 }
 
 .prompt-suggestions {
@@ -174,7 +174,7 @@ body {
   color: #333;
   font: inherit;
   font-size: 12px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
   transition:
     background-color 0.2s,
@@ -204,7 +204,7 @@ body {
   padding: 4px 0;
   border: 0;
   background: transparent;
-  text-align: left;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 
@@ -228,7 +228,7 @@ body {
   margin-bottom: 16px;
   padding: 14px 16px;
   border: 1px solid #ddd;
-  border-left: 4px solid #d4af37;
+  border-inline-start: 4px solid #d4af37;
   border-radius: 6px;
   background: white;
 }
@@ -274,7 +274,7 @@ body {
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -376,7 +376,7 @@ body {
 }
 
 .shopping-list summary .shopping-expand {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .shopping-list[open] .shopping-expand {
@@ -623,7 +623,7 @@ body {
 
 .product-details-guidance {
   padding: 10px 12px;
-  border-left: 3px solid #d4af37;
+  border-inline-start: 3px solid #d4af37;
   border-radius: 4px;
   background: #faf8f3;
   font-size: 12px;
@@ -712,7 +712,7 @@ body {
 .save-item-date {
   font-size: 12px;
   color: #999;
-  margin-left: 8px;
+  margin-inline-start: 8px;
   white-space: nowrap;
 }
 
@@ -1096,6 +1096,7 @@ body[data-theme="night"] .language-control {
     border-top: 1px solid rgba(212, 175, 55, 0.45);
     border-radius: 0 0 8px 8px;
     background: rgba(255, 255, 255, 0.04);
+    direction: ltr;
   }
 
   .language-control {
@@ -1110,6 +1111,15 @@ body[data-theme="night"] .language-control {
 
   .site-title {
     font-size: 24px;
+  }
+
+  html[dir="rtl"] .header-controls .language-control {
+    direction: rtl;
+  }
+
+  html[dir="rtl"] .header-controls .theme-control {
+    direction: rtl;
+    align-items: flex-start;
   }
 
   .chatbox {
