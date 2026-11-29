@@ -242,6 +242,41 @@ body {
   font-size: 14px;
 }
 
+.product-search {
+  margin-bottom: 12px;
+}
+
+.product-search input {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid #d4af37;
+  border-radius: 6px;
+  background: white;
+  color: #222;
+  font: inherit;
+  font-size: 14px;
+  text-align: start;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.product-search input:focus-visible {
+  outline: 2px solid #806000;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.15);
+}
+
+.product-search-status {
+  margin-top: 8px;
+  color: #666;
+  font-size: 12px;
+}
+
+.product-search-status:empty {
+  display: none;
+}
+
 .recommendations ul {
   display: flex;
   overflow-x: auto;
@@ -996,10 +1031,15 @@ body[data-theme="night"] .save-item {
 }
 
 body[data-theme="night"] .chat-form input,
-body[data-theme="night"] .save-input {
+body[data-theme="night"] .save-input,
+body[data-theme="night"] .product-search input {
   background: #252525;
   border-color: #666;
   color: #f2f2f2;
+}
+
+body[data-theme="night"] .product-search-status {
+  color: #c9c9c9;
 }
 
 body[data-theme="night"] .chat-form input::placeholder {

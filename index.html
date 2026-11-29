@@ -103,6 +103,31 @@
             <h2 id="recommendationsTitle" data-i18n="recommended">
               Recommended products
             </h2>
+            <div class="product-search">
+              <label
+                for="productSearch"
+                class="visually-hidden"
+                data-i18n="searchProducts"
+              >
+                Search L'Oréal products
+              </label>
+              <input
+                id="productSearch"
+                type="search"
+                maxlength="100"
+                placeholder="Search L'Oréal products"
+                data-i18n-placeholder="searchProducts"
+                aria-label="Search L'Oréal products"
+                data-i18n-aria="searchProducts"
+                autocomplete="off"
+              />
+              <p
+                id="productSearchStatus"
+                class="product-search-status"
+                aria-live="polite"
+                aria-atomic="true"
+              ></p>
+            </div>
             <ul id="recommendationsList"></ul>
           </section>
 

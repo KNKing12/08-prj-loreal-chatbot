@@ -59,6 +59,10 @@ const languageKeys = [
   "generalGuidance",
   "detailsLoading",
   "detailsError",
+  "searchProducts",
+  "searchingProducts",
+  "noProductsFound",
+  "productSearchError",
 ];
 
 const languageText = {
@@ -122,6 +126,10 @@ const languageText = {
     "General guidance only. Follow the directions on the product packaging.",
     "Loading product details…",
     "Product details couldn’t be loaded. Close this window and try again.",
+    "Search L'Oréal products",
+    "Searching products…",
+    "No matching L'Oréal products found.",
+    "Could not search products. Please try again.",
   ],
   es: [
     "Asesor de belleza L'Oréal",
@@ -183,6 +191,10 @@ const languageText = {
     "Orientación general. Sigue las instrucciones del envase.",
     "Cargando detalles del producto…",
     "No se pudieron cargar los detalles. Cierra esta ventana e inténtalo de nuevo.",
+    "Buscar productos de L'Oréal",
+    "Buscando productos…",
+    "No se encontraron productos de L'Oréal.",
+    "No se pudieron buscar productos. Inténtalo de nuevo.",
   ],
   fr: [
     "Conseiller beauté L'Oréal",
@@ -244,6 +256,10 @@ const languageText = {
     "Conseils généraux uniquement. Suivez les instructions sur l’emballage.",
     "Chargement des détails du produit…",
     "Impossible de charger les détails. Fermez cette fenêtre et réessayez.",
+    "Rechercher des produits L'Oréal",
+    "Recherche de produits…",
+    "Aucun produit L'Oréal correspondant trouvé.",
+    "Impossible de rechercher des produits. Veuillez réessayer.",
   ],
   pt: [
     "Consultor de beleza L'Oréal",
@@ -305,6 +321,10 @@ const languageText = {
     "Orientação geral. Siga as instruções da embalagem.",
     "Carregando detalhes do produto…",
     "Não foi possível carregar os detalhes. Feche esta janela e tente novamente.",
+    "Pesquisar produtos L'Oréal",
+    "Buscando produtos…",
+    "Nenhum produto L'Oréal correspondente encontrado.",
+    "Não foi possível pesquisar produtos. Tente novamente.",
   ],
   ar: [
     "مستشار جمال لوريال",
@@ -366,6 +386,10 @@ const languageText = {
     "إرشادات عامة فقط. اتبعي التعليمات الموجودة على عبوة المنتج.",
     "جارٍ تحميل تفاصيل المنتج…",
     "تعذر تحميل التفاصيل. أغلقي هذه النافذة وحاولي مرة أخرى.",
+    "ابحثي عن منتجات لوريال",
+    "جارٍ البحث عن المنتجات…",
+    "لم يتم العثور على منتجات لوريال مطابقة.",
+    "تعذر البحث عن المنتجات. حاولي مرة أخرى.",
   ],
   hi: [
     "लोरियल सौंदर्य सलाहकार",
@@ -427,6 +451,10 @@ const languageText = {
     "यह सामान्य जानकारी है। उत्पाद के पैकेज पर दिए निर्देशों का पालन करें।",
     "उत्पाद का विवरण लोड हो रहा है…",
     "विवरण लोड नहीं हो सका। इस विंडो को बंद करके फिर कोशिश करें।",
+    "लोरियल उत्पाद खोजें",
+    "उत्पाद खोजे जा रहे हैं…",
+    "लोरियल का कोई मेल खाता उत्पाद नहीं मिला।",
+    "उत्पाद खोजे नहीं जा सके। कृपया फिर से कोशिश करें।",
   ],
   "zh-Hans": [
     "欧莱雅美妆顾问",
@@ -488,6 +516,10 @@ const languageText = {
     "仅供一般参考，请遵循产品包装上的说明。",
     "正在加载产品详情…",
     "无法加载产品详情。请关闭此窗口后重试。",
+    "搜索欧莱雅产品",
+    "正在搜索产品…",
+    "未找到匹配的欧莱雅产品。",
+    "无法搜索产品，请重试。",
   ],
   ja: [
     "ロレアル ビューティーアドバイザー",
@@ -549,6 +581,10 @@ const languageText = {
     "一般的な案内です。製品パッケージの使用方法に従ってください。",
     "製品の詳細を読み込み中…",
     "製品の詳細を読み込めませんでした。このウィンドウを閉じて、もう一度お試しください。",
+    "ロレアル製品を検索",
+    "製品を検索中…",
+    "一致するロレアル製品が見つかりません。",
+    "製品を検索できませんでした。もう一度お試しください。",
   ],
   ko: [
     "로레알 뷰티 어드바이저",
@@ -610,6 +646,10 @@ const languageText = {
     "일반적인 안내입니다. 제품 포장에 표시된 사용법을 따르세요.",
     "제품 세부 정보를 불러오는 중…",
     "제품 세부 정보를 불러오지 못했습니다. 이 창을 닫고 다시 시도해 주세요.",
+    "로레알 제품 검색",
+    "제품 검색 중…",
+    "일치하는 로레알 제품을 찾을 수 없습니다.",
+    "제품을 검색하지 못했습니다. 다시 시도해 주세요.",
   ],
 };
 

@@ -6,6 +6,8 @@ const themeToggle = document.getElementById("themeToggle");
 const languageSelect = document.getElementById("languageSelect");
 const recommendations = document.getElementById("recommendations");
 const recommendationsList = document.getElementById("recommendationsList");
+const productSearchInput = document.getElementById("productSearch");
+const productSearchStatus = document.getElementById("productSearchStatus");
 const productDetailsModal = document.getElementById("productDetailsModal");
 const closeProductDetailsBtn = document.getElementById(
   "closeProductDetailsBtn",
@@ -44,6 +46,10 @@ let activeProductDetailsProduct = "";
 let productDetailsOpener = null;
 let productDetailsRequest = 0;
 const productDetailsCache = new Map();
+let recommendedProducts = [];
+let productSearchTimer = null;
+let productSearchRequest = 0;
+let productSearchController = null;
 try {
   const savedLanguage = localStorage.getItem("loreal_language");
   if (Object.hasOwn(languageNames, savedLanguage))
@@ -699,8 +705,18 @@ function closeProductDetails() {
 function updateRecommendations(products) {
   if (products.length === 0) return;
 
+  recommendedProducts = products;
+  recommendations.hidden = false;
+  if (!productSearchInput.value.trim()) renderProductCards(products);
+  renderShoppingList();
+}
+
+function renderProductCards(products) {
   recommendationsList.innerHTML = "";
-  products.forEach((product) => {
+  products.forEach((entry) => {
+    const product = typeof entry === "string" ? entry : entry.name;
+    if (typeof product !== "string" || !product.trim()) return;
+
     const item = document.createElement("li");
     const card = document.createElement("button");
     card.type = "button";
@@ -730,11 +746,166 @@ function updateRecommendations(products) {
     card.addEventListener("click", () => openProductDetails(product, card));
     item.appendChild(card);
     recommendationsList.appendChild(item);
-    loadProductPhoto(product, image, fallback, matchNote);
+    if (
+      typeof entry === "object" &&
+      entry.imageUrl?.startsWith("https://images.openbeautyfacts.org/")
+    ) {
+      image.alt = product;
+      image.onload = () => {
+        image.hidden = false;
+        fallback.hidden = true;
+      };
+      image.onerror = () => {
+        image.hidden = true;
+        fallback.hidden = false;
+      };
+      image.src = entry.imageUrl;
+    } else {
+      loadProductPhoto(product, image, fallback, matchNote);
+    }
   });
-  renderShoppingList();
-  recommendations.hidden = false;
 }
+
+function normalizeCatalogText(value) {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+// Check the product title or primary brand, not later corporate brand tags.
+function isLorealCatalogProduct(entry) {
+  if (
+    !entry ||
+    typeof entry !== "object" ||
+    typeof entry.product_name !== "string" ||
+    !entry.product_name.trim()
+  )
+    return false;
+
+  const productName = normalizeCatalogText(entry.product_name);
+  if (/\bl\s*oreal(?:\s+paris)?\b/.test(productName)) return true;
+
+  const primaryBrand =
+    typeof entry.brands === "string" ? entry.brands.split(",")[0].trim() : "";
+  return /^l\s*oreal(?:\s+paris)?$/.test(normalizeCatalogText(primaryBrand));
+}
+
+function setProductSearchStatus(key) {
+  if (!key) {
+    productSearchStatus.removeAttribute("data-i18n");
+    productSearchStatus.textContent = "";
+    return;
+  }
+  productSearchStatus.dataset.i18n = key;
+  productSearchStatus.textContent = translate(key);
+}
+
+function cancelProductSearch() {
+  clearTimeout(productSearchTimer);
+  productSearchRequest++;
+  productSearchController?.abort();
+  productSearchController = null;
+}
+
+async function searchLorealProducts(query, request) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, 12000);
+  productSearchController = controller;
+
+  try {
+    const searchText = /\bl\s*oreal\b/.test(normalizeCatalogText(query))
+      ? query
+      : `${query} L'Oréal Paris`;
+    const params = new URLSearchParams({
+      search_terms: searchText,
+      search_simple: "1",
+      action: "process",
+      json: "1",
+      page_size: "48",
+      fields: "product_name,brands,image_front_small_url",
+    });
+    const response = await fetch(
+      `https://world.openbeautyfacts.org/cgi/search.pl?${params}`,
+      { signal: controller.signal },
+    );
+    if (!response.ok) {
+      throw new Error(`Product search failed (${response.status}).`);
+    }
+
+    const data = await response.json();
+    if (!Array.isArray(data.products)) {
+      throw new Error("The product search response had an invalid format.");
+    }
+
+    const seenProducts = new Set();
+    const products = data.products
+      .filter(isLorealCatalogProduct)
+      .map((entry) => {
+        const productName = entry.product_name.trim();
+        const primaryBrand =
+          typeof entry.brands === "string"
+            ? entry.brands.split(",")[0].trim()
+            : "";
+        const name = /\bl\s*oreal\b/.test(normalizeCatalogText(productName))
+          ? productName
+          : `${primaryBrand} ${productName}`;
+        const imageUrl =
+          typeof entry.image_front_small_url === "string" &&
+          entry.image_front_small_url.startsWith(
+            "https://images.openbeautyfacts.org/",
+          )
+            ? entry.image_front_small_url
+            : "";
+        return { name, imageUrl };
+      })
+      .filter((product) => {
+        const key = normalizeCatalogText(product.name);
+        if (seenProducts.has(key)) return false;
+        seenProducts.add(key);
+        return true;
+      })
+      .slice(0, 12);
+
+    if (request !== productSearchRequest) return;
+    renderProductCards(products);
+    setProductSearchStatus(products.length ? "" : "noProductsFound");
+  } catch (error) {
+    if (request !== productSearchRequest) return;
+    if (error.name === "AbortError" && !timedOut) return;
+    console.error("Could not search L'Oréal products:", error);
+    recommendationsList.innerHTML = "";
+    setProductSearchStatus("productSearchError");
+  } finally {
+    clearTimeout(timeoutId);
+    if (productSearchController === controller) productSearchController = null;
+  }
+}
+
+productSearchInput.addEventListener("input", () => {
+  cancelProductSearch();
+  const query = productSearchInput.value.trim();
+
+  if (!query) {
+    setProductSearchStatus("");
+    renderProductCards(recommendedProducts);
+    return;
+  }
+
+  recommendationsList.innerHTML = "";
+  setProductSearchStatus("searchingProducts");
+  const request = productSearchRequest;
+  productSearchTimer = setTimeout(
+    () => searchLorealProducts(query, request),
+    300,
+  );
+});
 
 closeProductDetailsBtn.addEventListener("click", closeProductDetails);
 productDetailsModal.addEventListener("click", (event) => {
@@ -1029,6 +1200,10 @@ function loadSaveRoutine(saveId) {
 
   // Clear chat window
   chatWindow.innerHTML = "";
+  cancelProductSearch();
+  productSearchInput.value = "";
+  setProductSearchStatus("");
+  recommendedProducts = [];
   recommendationRequest++;
   recommendationsList.innerHTML = "";
   recommendations.hidden = true;
