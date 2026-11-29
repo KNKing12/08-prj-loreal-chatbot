@@ -1,7 +1,7 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
- <meta charset="UTF-8" />
+    <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>L'Oréal Beauty Assistant</title>
     <link
@@ -19,59 +19,150 @@
     <div class="page-wrapper">
       <!------- Header / Branding ------->
       <header class="site-header">
-        <h1 class="site-title">✨ L'Oréal Beauty Advisor</h1>
-        <p>Discover personalized beauty recommendations powered by AI</p>
+        <h1 class="site-title">
+          ✨ <span data-i18n="title">L'Oréal Beauty Advisor</span>
+        </h1>
+        <p data-i18n="subtitle">
+          Discover personalized beauty recommendations powered by AI
+        </p>
+        <div class="header-controls">
+          <div class="language-control">
+            <label for="languageSelect" data-i18n="language">Language</label>
+            <select id="languageSelect">
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+              <option value="pt">Português</option>
+              <option value="ar">العربية</option>
+              <option value="hi">हिन्दी</option>
+              <option value="zh-Hans">简体中文</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+            </select>
+          </div>
+          <div class="theme-control">
+            <button
+              id="themeToggle"
+              class="theme-toggle"
+              type="button"
+              aria-label="Switch to night mode"
+              aria-pressed="false"
+            >
+              <span class="theme-wordmark" aria-hidden="true">
+                <span class="theme-wordmark-name">L'ORÉAL</span>
+                <span class="theme-wordmark-location">PARIS</span>
+              </span>
+            </button>
+            <span class="theme-label" data-i18n="theme">Day/Night Mode</span>
+          </div>
+        </div>
       </header>
 
       <!------- Chat Area ------->
       <main>
         <section class="chatbox">
-          <div id="chatWindow" class="chat-window">
-                      <div id="chatWindow" class="chat-window" role="log" aria-live="polite" aria-relevant="additions" aria-label="Conversation">
+          <div
+            id="chatWindow"
+            class="chat-window"
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
+            aria-label="Conversation"
+            data-i18n-aria="message"
+          >
             <!-- messages will be appended here via JS -->
           </div>
 
           <form id="chatForm" class="chat-form">
-            <label for="userInput" class="visually-hidden">Message</label>
+            <label for="userInput" class="visually-hidden" data-i18n="message"
+              >Message</label
+            >
             <input
               id="userInput"
               name="userInput"
               type="text"
               placeholder="Ask about products, routines, or recommendations…"
+              data-i18n-placeholder="ask"
               autocomplete="off"
               required
             />
             <button type="submit" id="sendBtn">
               <span class="material-icons">send</span>
-              <span class="visually-hidden">Send</span>
+              <span class="visually-hidden" data-i18n="send">Send</span>
             </button>
           </form>
+
+          <!-- Product names from the conversation appear here -->
+          <section
+            id="recommendations"
+            class="recommendations"
+            aria-labelledby="recommendationsTitle"
+            aria-live="polite"
+            hidden
+          >
+            <h2 id="recommendationsTitle" data-i18n="recommended">
+              Recommended products
+            </h2>
+            <ul id="recommendationsList"></ul>
+          </section>
+
+          <!-- Products can be collected here before visiting a retailer -->
+          <details id="shoppingList" class="shopping-list">
+            <summary>
+              <span class="material-icons" aria-hidden="true"
+                >shopping_bag</span
+              >
+              <span data-i18n="shopping">Shopping list</span>
+              <span id="shoppingCount">(0)</span>
+              <span class="material-icons shopping-expand" aria-hidden="true"
+                >expand_more</span
+              >
+            </summary>
+            <p id="shoppingEmpty" data-i18n="emptyShopping">
+              Your shopping list is empty.
+            </p>
+            <ul id="shoppingItems"></ul>
+          </details>
 
           <!-- Save & View Buttons -->
           <div class="save-section">
             <button id="saveBtn" class="save-button">
               <span class="material-icons">bookmark</span>
-              Save Product/Routine/Recommendations
+              <span data-i18n="saveRoutine">Save recommendations</span>
             </button>
             <button id="viewSavesBtn" class="view-saves-button">
               <span class="material-icons">history</span>
-              View Saved Routines
+              <span data-i18n="viewSaved">View saved routines</span>
             </button>
           </div>
 
           <!-- Save Modal -->
           <div id="saveModal" class="save-modal hidden">
             <div class="save-modal-content">
-              <h3>Save Your Recommendations</h3>
+              <h3 data-i18n="saveTitle">Save Your Recommendations</h3>
               <input
                 type="text"
                 id="saveName"
                 placeholder="Name your save (e.g., 'Dry Skin Routine', 'Summer Makeup')…"
+                data-i18n-placeholder="nameSave"
+                data-i18n-aria="nameSave"
                 class="save-input"
               />
               <div class="save-modal-buttons">
-                <button id="confirmSaveBtn" class="confirm-save">Save</button>
-                <button id="cancelSaveBtn" class="cancel-save">Cancel</button>
+                <button
+                  id="confirmSaveBtn"
+                  class="confirm-save"
+                  data-i18n="save"
+                >
+                  Save
+                </button>
+                <button
+                  id="cancelSaveBtn"
+                  class="cancel-save"
+                  data-i18n="cancel"
+                >
+                  Cancel
+                </button>
               </div>
             </div>
           </div>
@@ -80,8 +171,13 @@
           <div id="viewSavesModal" class="save-modal hidden">
             <div class="save-modal-content view-saves-content">
               <div class="modal-header">
-                <h3>Your Saved Routines</h3>
-                <button id="closeViewSavesBtn" class="close-modal-btn">
+                <h3 data-i18n="savedTitle">Your Saved Routines</h3>
+                <button
+                  id="closeViewSavesBtn"
+                  class="close-modal-btn"
+                  aria-label="Close"
+                  data-i18n-aria="close"
+                >
                   <span class="material-icons">close</span>
                 </button>
               </div>
@@ -95,15 +191,22 @@
 
       <!------- Footer Links ------->
       <footer class="site-footer">
-        <p>&copy; 2025 L'Oréal. All rights reserved. | Because you're worth it. ✨</p>
+        <p>
+          &copy; 2025 L'Oréal.
+          <span data-i18n="rights"
+            >All rights reserved. | Because you're worth it.</span
+          >
+          ✨
+        </p>
         <nav>
-          <a href="#">Privacy Policy</a>
-          <a href="#">Terms of Use</a>
-          <a href="#">Contact</a>
+          <a href="#" data-i18n="privacy">Privacy Policy</a>
+          <a href="#" data-i18n="terms">Terms of Use</a>
+          <a href="#" data-i18n="contact">Contact</a>
         </nav>
       </footer>
     </div>
 
+    <script src="languages.js"></script>
     <script src="script.js"></script>
   </body>
 </html>

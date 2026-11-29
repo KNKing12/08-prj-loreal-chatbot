@@ -7,6 +7,10 @@ L’Oréal is exploring the power of AI, and your job is to showcase what's poss
 1. In the GitHub repo, click the **Code** button and select **Open with Codespaces → New codespace**.
 2. Once your codespace is ready, open the `index.html` file via the live preview.
 
+## 🌐 Languages
+
+Choose a language at the top of the page to change the interface and future assistant replies. Existing messages and saved routines stay in their original language. Your choice is remembered in your browser.
+
 ## ☁️ Cloudflare Note
 
 When deploying through Cloudflare, make sure your API request body (in `script.js`) includes a `messages` array and handle the response by extracting `data.choices[0].message.content`.

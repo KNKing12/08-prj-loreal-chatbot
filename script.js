@@ -2,10 +2,175 @@
 const chatForm = document.getElementById("chatForm");
 const userInput = document.getElementById("userInput");
 const chatWindow = document.getElementById("chatWindow");
+const themeToggle = document.getElementById("themeToggle");
+const languageSelect = document.getElementById("languageSelect");
+const recommendations = document.getElementById("recommendations");
+const recommendationsList = document.getElementById("recommendationsList");
+const shoppingList = document.getElementById("shoppingList");
+const shoppingCount = document.getElementById("shoppingCount");
+const shoppingEmpty = document.getElementById("shoppingEmpty");
+const shoppingItems = document.getElementById("shoppingItems");
+
+// Remember the chosen language and use the correct reading direction.
+const languageNames = {
+  en: "English",
+  es: "Spanish",
+  fr: "French",
+  pt: "Portuguese",
+  ar: "Arabic",
+  hi: "Hindi",
+  "zh-Hans": "Simplified Chinese",
+  ja: "Japanese",
+  ko: "Korean",
+};
+let selectedLanguage = "en";
+try {
+  const savedLanguage = localStorage.getItem("loreal_language");
+  if (Object.hasOwn(languageNames, savedLanguage))
+    selectedLanguage = savedLanguage;
+} catch (error) {
+  console.warn("Could not load the language preference:", error);
+}
+languageSelect.value = selectedLanguage;
+document.documentElement.lang = selectedLanguage;
+document.documentElement.dir = selectedLanguage === "ar" ? "rtl" : "ltr";
+languageSelect.addEventListener("change", () => {
+  selectedLanguage = languageSelect.value;
+  document.documentElement.lang = selectedLanguage;
+  document.documentElement.dir = selectedLanguage === "ar" ? "rtl" : "ltr";
+  applyLanguage();
+  renderShoppingList();
+  if (!viewSavesModal.classList.contains("hidden")) loadSavesList();
+  try {
+    localStorage.setItem("loreal_language", selectedLanguage);
+  } catch (error) {
+    console.warn("Could not save the language preference:", error);
+  }
+});
+
+// Update interface text without changing existing conversation messages.
+function applyLanguage() {
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    element.textContent = translate(element.dataset.i18n);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((element) => {
+    element.placeholder = translate(element.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((element) => {
+    element.setAttribute("aria-label", translate(element.dataset.i18nAria));
+  });
+  const greeting = chatWindow.querySelector(".greeting");
+  if (greeting) greeting.textContent = translate("greeting");
+  userInput.placeholder = translate(isAwaitingUserInput ? "choose" : "ask");
+  themeToggle.setAttribute(
+    "aria-label",
+    translate(document.body.dataset.theme === "night" ? "day" : "night"),
+  );
+  document.title = translate("title");
+  recommendationsList
+    .querySelectorAll(".product-photo-fallback img")
+    .forEach((logo) => {
+      logo.alt = translate("photoUnavailable");
+    });
+  recommendationsList
+    .querySelectorAll(".product-match-note")
+    .forEach((note) => {
+      if (note.dataset.productName)
+        note.textContent = `${translate("possiblePhoto")}: ${note.dataset.productName}`;
+    });
+}
+
+// Toggle between the light and dark color themes.
+themeToggle.addEventListener("click", () => {
+  const isNightMode = document.body.dataset.theme !== "night";
+  document.body.dataset.theme = isNightMode ? "night" : "day";
+  themeToggle.setAttribute("aria-pressed", String(isNightMode));
+  themeToggle.setAttribute(
+    "aria-label",
+    translate(isNightMode ? "day" : "night"),
+  );
+});
 
 // Store chat history for context in API calls
 let chatHistory = [];
 let isAwaitingUserInput = false;
+let recommendationRequest = 0;
+let shoppingProducts = [];
+
+// Restore the shopping list from this browser, if available.
+try {
+  const savedProducts = JSON.parse(
+    localStorage.getItem("loreal_shopping_list") || "[]",
+  );
+  if (Array.isArray(savedProducts)) {
+    shoppingProducts = savedProducts.filter(
+      (product) => typeof product === "string",
+    );
+  }
+} catch (error) {
+  console.warn("Could not load the shopping list:", error);
+}
+
+// Show saved products and links to search for retailers in the user's region.
+function renderShoppingList() {
+  shoppingCount.textContent = `(${shoppingProducts.length})`;
+  shoppingEmpty.hidden = shoppingProducts.length > 0;
+  shoppingItems.innerHTML = "";
+  shoppingProducts.forEach((product) => {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = product;
+    const link = document.createElement("a");
+    link.href = `https://www.google.com/search?${new URLSearchParams({ q: `${product} ${translate("find")}` })}`;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = translate("find");
+    link.setAttribute("aria-label", `${translate("find")}: ${product}`);
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "shopping-remove";
+    removeButton.setAttribute(
+      "aria-label",
+      `${translate("remove")}: ${product}`,
+    );
+    removeButton.title = translate("remove");
+    removeButton.innerHTML =
+      '<span class="material-icons" aria-hidden="true">delete_outline</span>';
+    removeButton.addEventListener("click", () => {
+      shoppingProducts = shoppingProducts.filter((item) => item !== product);
+      saveShoppingList();
+      renderShoppingList();
+    });
+    item.appendChild(name);
+    item.appendChild(link);
+    item.appendChild(removeButton);
+    shoppingItems.appendChild(item);
+  });
+
+  // Keep the recommendation buttons in sync after adding or removing items.
+  recommendationsList.querySelectorAll(".add-to-list").forEach((button) => {
+    const added = shoppingProducts.includes(button.dataset.product);
+    button.disabled = added;
+    button.textContent = translate(added ? "added" : "add");
+    button.setAttribute(
+      "aria-label",
+      `${translate(added ? "added" : "add")}: ${button.dataset.product}`,
+    );
+  });
+}
+
+function saveShoppingList() {
+  try {
+    localStorage.setItem(
+      "loreal_shopping_list",
+      JSON.stringify(shoppingProducts),
+    );
+  } catch (error) {
+    console.warn("Could not save the shopping list:", error);
+  }
+}
+
+renderShoppingList();
 
 // Cloudflare Worker URL - Replace with your class-hosted Worker URL from README
 const WORKER_URL = "https://chatbot.knking12.workers.dev/";
@@ -17,17 +182,50 @@ Help people explore makeup, skincare, haircare, fragrances, and simple beauty ro
 Conversation style:
 - Keep the conversation light, friendly, and natural, like a helpful beauty-savvy friend.
 - Adapt your tone, wording, and level of detail to the way the user speaks. Be concise when they are brief and explain more when they ask for detail.
-- Ask one short follow-up question at a time when you need more information. Do not turn every reply into a questionnaire or repeat information the user already shared.
 - Give practical, inclusive recommendations without pressure or judgment. Explain how to use products when it is useful.
 - Use emojis sparingly and only when they fit the user's tone.
-- Offer a short **Options:** list with • bullets only when clickable choices would make a question easier to answer. Otherwise, ask in normal conversational prose.
 - Do not claim to diagnose or treat medical conditions. For persistent or concerning symptoms, suggest asking a qualified healthcare professional.
+
+Recommendation flow:
+- Before giving personalized product or routine recommendations, ask at least one friendly, relevant question if the user has not already shared the information needed to tailor the answer.
+- In that first clarifying reply, ask just one question and do not include product names or specific recommendations. Wait for the user's answer before recommending.
+- Do not repeat questions the user has already answered. If another important preference is still missing after their reply, ask one more short question before recommending.
+- For each clarifying question, provide a few short, relevant answer choices under a separate **Options:** heading, using one • bullet per choice. Do not list products as answer choices. If the question cannot reasonably have suggested answers, invite a free-text answer instead.
+- After the user answers, acknowledge their preference briefly and give recommendations tailored to it.
+- If the user asks not to be questioned, give clearly labeled general suggestions instead of presenting them as personalized.
+- When recommending specific products, end your reply with a heading exactly "Recommended products:" followed by a bullet list containing only the full product names, one per line. Do not include this section when you are not recommending specific products.
 
 Help users feel confident and comfortable making their own choices.`;
 
 // Set initial message
-chatWindow.innerHTML =
-  "<div class=\"msg ai\">👋 Hello! Welcome to your L'Oréal Beauty Advisor. I'm here to help you discover products and create personalized beauty routines. What can I help you with today?</div>";
+chatWindow.innerHTML = '<div class="msg ai greeting"></div>';
+
+// Show example questions while the conversation is empty.
+const promptSuggestions = document.createElement("div");
+promptSuggestions.className = "prompt-suggestions";
+
+const promptTitle = document.createElement("p");
+promptTitle.className = "prompt-suggestions-title";
+promptTitle.dataset.i18n = "tryAsking";
+promptSuggestions.appendChild(promptTitle);
+
+const promptList = document.createElement("div");
+promptList.className = "prompt-suggestions-list";
+
+["promptRoutine", "promptMoisturizer", "promptFoundation"].forEach((key) => {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "prompt-suggestion";
+  button.dataset.i18n = key;
+  button.addEventListener("click", () => {
+    userInput.value = button.textContent;
+    chatForm.requestSubmit();
+  });
+  promptList.appendChild(button);
+});
+
+promptSuggestions.appendChild(promptList);
+chatWindow.appendChild(promptSuggestions);
 
 /**
  * Send user message to Cloudflare Worker and get AI response
@@ -37,7 +235,7 @@ async function sendMessage(userMessage) {
   try {
     // Validate input
     if (!userMessage || userMessage.trim() === "") {
-      displayMessage("ai", "❌ Error: Please enter a message before sending.");
+      displayMessage("ai", translate("emptyMessage"));
       return;
     }
 
@@ -49,7 +247,10 @@ async function sendMessage(userMessage) {
 
     // Build messages array for API (include system prompt at start)
     const messagesForAPI = [
-      { role: "system", content: SYSTEM_PROMPT },
+      {
+        role: "system",
+        content: `${SYSTEM_PROMPT}\nRespond in ${languageNames[selectedLanguage]}. Keep the headings "Options:" and "Recommended products:" exactly as written in English for the app, but write the choices and conversation in the selected language. Keep product names in their official form.`,
+      },
       ...chatHistory,
     ];
 
@@ -107,30 +308,26 @@ async function sendMessage(userMessage) {
         content: aiMessage,
       });
 
-      // Extract options from the AI message
-      const options = extractOptions(aiMessage);
+      // Separate product names from the conversational reply
+      const { reply, products } = extractProducts(aiMessage);
+      findRecommendations(aiMessage, products);
+      const options = extractOptions(reply);
 
       // Display AI response with options (if any)
-      displayMessage("ai", aiMessage, options);
+      if (reply) displayMessage("ai", reply, options);
 
       // If there are options, disable the input temporarily
       if (options) {
         isAwaitingUserInput = true;
         userInput.disabled = true;
-        userInput.placeholder = "Select an option above...";
+        userInput.placeholder = translate("choose");
       }
     } catch (fetchError) {
       // Handle fetch-specific errors
       if (fetchError.name === "AbortError") {
-        displayMessage(
-          "ai",
-          "⏳ Request timed out. The service took too long to respond. Please check your connection and try again.",
-        );
+        displayMessage("ai", translate("error"));
       } else if (fetchError.message.includes("Failed to fetch")) {
-        displayMessage(
-          "ai",
-          "🌐 Connection error. Please check your internet connection and that the Cloudflare Worker URL is correct.",
-        );
+        displayMessage("ai", translate("error"));
       } else {
         throw fetchError;
       }
@@ -155,8 +352,252 @@ async function sendMessage(userMessage) {
       errorMessage = `${errorMessage} ${error.message || "Please try again."} If this continues, check the Cloudflare Worker URL in script.js.`;
     }
 
-    displayMessage("ai", errorMessage);
+    displayMessage(
+      "ai",
+      selectedLanguage === "en" ? errorMessage : translate("error"),
+    );
   }
+}
+
+// Read the product list at the end of an assistant reply.
+function extractProducts(message) {
+  const heading =
+    /^[ \t]*(?:#{1,6}[ \t]*)?\*{0,2}recommended products:?\*{0,2}:?[ \t]*$/im.exec(
+      message,
+    );
+  if (!heading) return { reply: message, products: [] };
+
+  const productLines = message
+    .slice(heading.index + heading[0].length)
+    .trim()
+    .split(/\r?\n/);
+  const products = productLines
+    .filter((line) => line.trim())
+    .map((line) => {
+      const match = line.trim().match(/^(?:[•*-]|\d+[.)])\s+(.+)$/);
+      return match ? match[1].replace(/\*\*/g, "").trim() : "";
+    });
+
+  // Keep the original reply if the section does not contain a valid list.
+  if (products.length === 0 || products.some((product) => !product)) {
+    return { reply: message, products: [] };
+  }
+
+  return { reply: message.slice(0, heading.index).trim(), products };
+}
+
+// Ask the Worker to identify product names if the reply has no product list.
+async function findRecommendations(message, products) {
+  const request = ++recommendationRequest;
+  const names =
+    products.length > 0 ? products : await identifyProducts(message);
+  if (request === recommendationRequest) updateRecommendations(names);
+}
+
+async function identifyProducts(message) {
+  try {
+    const response = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messages: [
+          {
+            role: "system",
+            content:
+              "Extract only specific product names that the assistant explicitly recommends in the supplied text. Return only a JSON array of full product names, or [] if there are no specific recommended products. Do not invent products.",
+          },
+          { role: "user", content: message },
+        ],
+      }),
+    });
+    if (!response.ok) return [];
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || "";
+    const names = JSON.parse(
+      content.replace(/^\s*```(?:json)?\s*|\s*```\s*$/gi, ""),
+    );
+    return Array.isArray(names)
+      ? names
+          .filter((name) => typeof name === "string" && name.trim())
+          .slice(0, 8)
+      : [];
+  } catch (error) {
+    console.warn("Could not identify recommended products:", error);
+    return [];
+  }
+}
+
+// Restore the most recent product recommendations from a saved conversation.
+async function restoreRecommendations(history) {
+  const request = ++recommendationRequest;
+  for (const message of [...history].reverse()) {
+    if (message.role !== "assistant") continue;
+    const { products } = extractProducts(message.content);
+    const names =
+      products.length > 0 ? products : await identifyProducts(message.content);
+    if (request !== recommendationRequest) return;
+    if (names.length > 0) {
+      updateRecommendations(names);
+      return;
+    }
+  }
+}
+
+// Look for a close product match in the public Open Beauty Facts catalog.
+async function loadProductPhoto(product, image, fallback, matchNote) {
+  const shortenedName =
+    /\btrue match\b/i.test(product) &&
+    /\bfoundation\b/i.test(product) &&
+    /\bsuper[\s-]+blendable\b/i.test(product);
+  const searchName = product.replace(
+    /\s*\((?:for|with|suitable for)\b[^)]*\)/gi,
+    "",
+  );
+  const words = (
+    shortenedName
+      ? searchName.replace(/\bsuper[\s-]+blendable\b/gi, "")
+      : searchName
+  )
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/l['’]?oreal/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(/\s+/)
+    .filter(
+      (word) =>
+        word &&
+        word !== "paris" &&
+        word !== "and" &&
+        word !== "for" &&
+        word !== "with" &&
+        (word.length >= 3 || /^\d+$/.test(word)),
+    );
+  if (words.length < 2) return;
+
+  try {
+    // Try the complete name first, then the product line and type.
+    const productTypes = [
+      "serum",
+      "shampoo",
+      "conditioner",
+      "cleanser",
+      "cream",
+      "moisturizer",
+      "mascara",
+      "lipstick",
+      "foundation",
+      "sunscreen",
+    ];
+    const productType = words.find((word) => productTypes.includes(word));
+    const searchTerms = [
+      words.join(" "),
+      `${words[0]} ${productType || words[words.length - 1]}`,
+    ];
+
+    for (const search of [...new Set(searchTerms)]) {
+      const params = new URLSearchParams({
+        search_terms: search,
+        search_simple: "1",
+        action: "process",
+        json: "1",
+        page_size: "50",
+        fields: "product_name,brands,image_front_small_url",
+      });
+      const response = await fetch(
+        `https://world.openbeautyfacts.org/cgi/search.pl?${params}`,
+      );
+      if (!response.ok) continue;
+      const data = await response.json();
+      let bestMatch = null;
+      let bestScore = 0;
+      (data.products || []).forEach((entry) => {
+        const name = `${entry.brands || ""} ${entry.product_name || ""}`
+          .normalize("NFKD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, " ")
+          .split(/\s+/);
+        const score =
+          words.filter((word) => name.includes(word)).length / words.length;
+        const matchingNumbers = words
+          .filter((word) => /^\d+$/.test(word))
+          .every((word) => name.includes(word));
+        if (
+          entry.image_front_small_url?.startsWith(
+            "https://images.openbeautyfacts.org/",
+          ) &&
+          name.includes(words[0]) &&
+          (!productType || name.includes(productType)) &&
+          matchingNumbers &&
+          score >= 0.75 &&
+          score > bestScore
+        ) {
+          bestMatch = entry;
+          bestScore = score;
+        }
+      });
+      if (bestMatch) {
+        image.alt = `Catalog photo: ${bestMatch.product_name}`;
+        image.onload = () => {
+          image.hidden = false;
+          fallback.hidden = true;
+          matchNote.hidden = bestScore === 1 && !shortenedName;
+          matchNote.dataset.productName = bestMatch.product_name;
+          matchNote.textContent = `${translate("possiblePhoto")}: ${bestMatch.product_name}`;
+        };
+        image.src = bestMatch.image_front_small_url;
+        return;
+      }
+    }
+  } catch (error) {
+    console.warn("Could not find a product photo:", error);
+  }
+}
+
+// Show the latest recommended products without inserting HTML from the AI.
+function updateRecommendations(products) {
+  if (products.length === 0) return;
+
+  recommendationsList.innerHTML = "";
+  products.forEach((product) => {
+    const item = document.createElement("li");
+    const image = document.createElement("img");
+    image.alt = product;
+    image.hidden = true;
+    const fallback = document.createElement("span");
+    fallback.className = "product-photo-fallback";
+    const logo = document.createElement("img");
+    logo.src = "img/loreal-logo.png";
+    logo.alt = translate("photoUnavailable");
+    fallback.appendChild(logo);
+    const name = document.createElement("span");
+    name.textContent = product;
+    const matchNote = document.createElement("span");
+    matchNote.className = "product-match-note";
+    matchNote.textContent = translate("possiblePhoto");
+    matchNote.hidden = true;
+    const addButton = document.createElement("button");
+    addButton.type = "button";
+    addButton.className = "add-to-list";
+    addButton.dataset.product = product;
+    addButton.setAttribute("aria-label", `${translate("add")}: ${product}`);
+    addButton.addEventListener("click", () => {
+      if (!shoppingProducts.includes(product)) shoppingProducts.push(product);
+      saveShoppingList();
+      renderShoppingList();
+      shoppingList.open = true;
+    });
+    item.appendChild(image);
+    item.appendChild(fallback);
+    item.appendChild(name);
+    item.appendChild(matchNote);
+    item.appendChild(addButton);
+    recommendationsList.appendChild(item);
+    loadProductPhoto(product, image, fallback, matchNote);
+  });
+  renderShoppingList();
+  recommendations.hidden = false;
 }
 
 /**
@@ -171,7 +612,9 @@ function displayMessage(sender, message, options = null) {
 
   if (sender === "ai" && options && options.length > 0) {
     // Extract the question text (remove the options section)
-    const questionText = message.split("**Options:**")[0].trim();
+    const questionText = message
+      .split(/^[ \t]*(?:#{1,6}[ \t]*)?\*{0,2}options:?\*{0,2}:?[ \t]*$/im)[0]
+      .trim();
     const formattedMessage = formatMessage(questionText);
 
     // Create the message content with question text
@@ -198,10 +641,11 @@ function displayMessage(sender, message, options = null) {
         // Send the selected option as the user's response
         isAwaitingUserInput = false;
         sendMessage(option).finally(() => {
-          userInput.disabled = false;
-          userInput.placeholder =
-            "Ask about products, routines, or recommendations…";
-          userInput.focus();
+          if (!isAwaitingUserInput) {
+            userInput.disabled = false;
+            userInput.placeholder = translate("ask");
+            userInput.focus();
+          }
         });
       };
 
@@ -245,16 +689,29 @@ function formatMessage(message) {
  * Extract options from AI message if present
  */
 function extractOptions(message) {
-  // Look for "**Options:**" section followed by bullet points
-  const optionsMatch = message.match(/\*\*Options:\*\*\n([\s\S]*?)(?=\n\n|$)/);
+  const lines = message.split(/\r?\n/);
+  const headingIndex = lines.findIndex((line) =>
+    /^[ \t]*(?:#{1,6}[ \t]*)?\*{0,2}options:?\*{0,2}:?[ \t]*$/i.test(line),
+  );
 
-  if (!optionsMatch) return null;
+  if (headingIndex === -1) return null;
 
-  const optionsText = optionsMatch[1];
-  const options = optionsText
-    .split("\n")
-    .filter((line) => line.trim().startsWith("•"))
-    .map((line) => line.replace(/^•\s*/, "").trim());
+  const options = [];
+  for (const line of lines.slice(headingIndex + 1)) {
+    const trimmedLine = line.trim();
+    if (!trimmedLine) {
+      if (options.length > 0) break;
+      continue;
+    }
+
+    const optionMatch = trimmedLine.match(/^(?:[•*-]|\d+[.)])\s+(.+)$/);
+    if (!optionMatch) {
+      if (options.length > 0) break;
+      continue;
+    }
+
+    options.push(optionMatch[1].trim());
+  }
 
   return options.length > 0 ? options : null;
 }
@@ -268,16 +725,18 @@ chatForm.addEventListener("submit", (e) => {
 
   // Don't send empty messages
   if (!message) {
-    alert("❌ Please type a message before sending.");
+    alert(translate("emptyMessage"));
     userInput.focus();
     return;
   }
 
   if (message.length > 2000) {
-    alert("❌ Message is too long. Please keep it under 2000 characters.");
+    alert(translate("tooLong"));
     userInput.focus();
     return;
   }
+
+  promptSuggestions.remove();
 
   // Display user message
   displayMessage("user", message);
@@ -285,7 +744,7 @@ chatForm.addEventListener("submit", (e) => {
   // Clear input field
   userInput.value = "";
   userInput.disabled = false;
-  userInput.placeholder = "Ask about products, routines, or recommendations…";
+  userInput.placeholder = translate("ask");
 
   // Disable send button while waiting for response
   const sendBtn = document.getElementById("sendBtn");
@@ -317,7 +776,7 @@ const savesList = document.getElementById("savesList");
 // Open save modal
 saveBtn.addEventListener("click", () => {
   if (chatHistory.length === 0) {
-    alert("❌ No recommendations to save yet. Start a conversation first!");
+    alert(translate("noSave"));
     return;
   }
   saveModal.classList.remove("hidden");
@@ -363,8 +822,7 @@ function loadSavesList() {
     JSON.parse(localStorage.getItem("loreal_saves")) || [];
 
   if (savedRecommendations.length === 0) {
-    savesList.innerHTML =
-      '<div class="empty-saves"><p>📭 No saved routines yet.</p><p>Start a conversation and save your favorite recommendations!</p></div>';
+    savesList.innerHTML = `<div class="empty-saves"><p>${translate("emptySaves")}</p></div>`;
     return;
   }
 
@@ -382,11 +840,11 @@ function loadSavesList() {
       <div class="save-item-actions">
         <button class="save-action-btn load-save-btn" onclick="loadSaveRoutine(${save.id})">
           <span class="material-icons" style="font-size: 16px;">download</span>
-          Load
+          ${translate("load")}
         </button>
         <button class="save-action-btn delete-save-btn" onclick="deleteSaveRoutine(${save.id})">
           <span class="material-icons" style="font-size: 16px;">delete</span>
-          Delete
+          ${translate("delete")}
         </button>
       </div>
     `;
@@ -404,7 +862,7 @@ function loadSaveRoutine(saveId) {
   const save = savedRecommendations.find((s) => s.id === saveId);
 
   if (!save) {
-    alert("❌ Could not find the saved routine.");
+    alert(translate("notFound"));
     return;
   }
 
@@ -413,22 +871,27 @@ function loadSaveRoutine(saveId) {
 
   // Clear chat window
   chatWindow.innerHTML = "";
+  recommendationRequest++;
+  recommendationsList.innerHTML = "";
+  recommendations.hidden = true;
 
   // Reload all messages into the chat
   chatHistory.forEach((msg, index) => {
     if (msg.role === "user") {
       displayMessage("user", msg.content);
     } else if (msg.role === "assistant") {
-      const options = extractOptions(msg.content);
-      displayMessage("ai", msg.content, options);
+      const { reply } = extractProducts(msg.content);
+      const options = extractOptions(reply);
+      if (reply) displayMessage("ai", reply, options);
     }
   });
+  restoreRecommendations(chatHistory);
 
   // Close the modal
   viewSavesModal.classList.add("hidden");
 
   // Show confirmation
-  alert(`✅ Loaded "${save.name}"!`);
+  alert(`${translate("loaded")}: ${save.name}`);
 }
 
 /**
@@ -440,19 +903,15 @@ function deleteSaveRoutine(saveId) {
   const save = savedRecommendations.find((s) => s.id === saveId);
 
   if (!save) {
-    alert("❌ Could not find the saved routine.");
+    alert(translate("notFound"));
     return;
   }
 
-  if (
-    confirm(
-      `⚠️ Are you sure you want to delete "${save.name}"? This cannot be undone.`,
-    )
-  ) {
+  if (confirm(`${translate("confirmDelete")} ${save.name}`)) {
     const updated = savedRecommendations.filter((s) => s.id !== saveId);
     localStorage.setItem("loreal_saves", JSON.stringify(updated));
     loadSavesList();
-    alert(`✅ Deleted "${save.name}"`);
+    alert(`${translate("deleted")}: ${save.name}`);
   }
 }
 
@@ -471,25 +930,25 @@ confirmSaveBtn.addEventListener("click", () => {
 
   // Validation error messages
   if (!name) {
-    alert("❌ Please enter a name for your save (e.g., 'Dry Skin Routine')");
+    alert(translate("nameRequired"));
     saveName.focus();
     return;
   }
 
   if (name.length < 3) {
-    alert("❌ Please use a name with at least 3 characters.");
+    alert(translate("nameLength"));
     saveName.focus();
     return;
   }
 
   if (name.length > 50) {
-    alert("❌ Name is too long. Please use 50 characters or fewer.");
+    alert(translate("nameLength"));
     saveName.focus();
     return;
   }
 
   if (chatHistory.length === 0) {
-    alert("❌ No recommendations to save. Start a conversation first!");
+    alert(translate("noSave"));
     return;
   }
 
@@ -504,9 +963,7 @@ confirmSaveBtn.addEventListener("click", () => {
         (save) => save.name.toLowerCase() === name.toLowerCase(),
       )
     ) {
-      const overwrite = confirm(
-        `⚠️ A save named "${name}" already exists. Do you want to overwrite it?`,
-      );
+      const overwrite = confirm(`${translate("confirmOverwrite")} ${name}`);
       if (overwrite) {
         savedRecommendations = savedRecommendations.filter(
           (save) => save.name.toLowerCase() !== name.toLowerCase(),
@@ -518,9 +975,7 @@ confirmSaveBtn.addEventListener("click", () => {
 
     // Check storage limit
     if (savedRecommendations.length >= 20) {
-      alert(
-        "⚠️ You've reached the maximum number of saves (20). Please delete an old save to create a new one.",
-      );
+      alert(translate("limit"));
       return;
     }
 
@@ -543,15 +998,16 @@ confirmSaveBtn.addEventListener("click", () => {
     saveName.value = "";
 
     // Show success message
-    alert(`✅ Successfully saved as "${name}"!`);
+    alert(`${translate("saved")}: ${name}`);
   } catch (error) {
     if (error.name === "QuotaExceededError") {
-      alert(
-        "💾 Storage full. Please clear some saves or browser data and try again.",
-      );
+      alert(translate("storageFull"));
     } else {
-      alert("❌ Error saving. Please try again.");
+      alert(translate("error"));
       console.error("Save error:", error);
     }
   }
 });
+
+// Apply the saved language after the page and its controls are ready.
+applyLanguage();
